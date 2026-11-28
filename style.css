@@ -113,6 +113,8 @@ main { max-width: 760px; margin: 0 auto; padding: 12px 16px 24px; }
 .chip.no { opacity: .55; text-decoration: line-through; }
 .chip.verifica { background: #fff1d6; color: #7a4d00; }
 @media (prefers-color-scheme: dark) { .chip.verifica { background: #3a2f17; color: #f4cf86; } }
+.chip.compromesso { background: #fde2e1; color: #8a1f17; }
+@media (prefers-color-scheme: dark) { .chip.compromesso { background: #3d1d1b; color: #f2a29b; } }
 .chip.stato { background: var(--linea); }
 
 /* ── Dettaglio ── */

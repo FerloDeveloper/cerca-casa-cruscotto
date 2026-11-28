@@ -29,6 +29,7 @@ const NOMI_STATI = {
   visitato: 'Visitato', scartato: 'Scartato', offerta: 'Offerta',
 };
 const COLONNE_PIPELINE = ['interessante', 'contattato', 'visitaFissata', 'visitato', 'offerta'];
+const NOMI_COMPROMESSI = { mansardato: 'mansardato (soffitti inclinati)' };
 const NOMI_CAMPI = {
   zona: 'Zona', contratto: 'Contratto', prezzo: 'Prezzo', mq: 'm²', locali: 'Locali', bagni: 'Bagni',
   bagnoFinestrato: 'Bagno finestrato', piano: 'Piano', ascensore: 'Ascensore', esterno: 'Spazio esterno',
@@ -207,6 +208,7 @@ function iconeCriteri(a) {
   if (a.bagni != null) c.push(`<span class="chip">🛁 ${a.bagni}</span>`);
   if (a.piano != null) c.push(`<span class="chip">🏢 ${a.piano === 0 ? 'terra' : a.piano + '°'}</span>`);
   if (a.ascensore != null) c.push(`<span class="chip${a.ascensore ? '' : ' no'}">🛗 ascensore</span>`);
+  if (a.compromessi?.length) c.push(`<span class="chip compromesso">🔻 ${esc(a.compromessi.map((k) => NOMI_COMPROMESSI[k] || k).join(', '))}</span>`);
   if (a.daVerificare?.length) c.push(`<span class="chip verifica">⚠️ ${esc(a.daVerificare.map((k) => (NOMI_CAMPI[k] || k).toLowerCase()).join(', '))}</span>`);
   if (a.esito === 'scartato') c.push(`<span class="chip no">scartato: ${esc((a.motiviScarto || []).join(', '))}</span>`);
   c.push(`<span class="chip stato">${esc(NOMI_STATI[a.stato] || a.stato)}</span>`);
@@ -297,6 +299,7 @@ function vistaDettaglio(a) {
         ${voce('Visto il', esc(data(a.primaVista)))}
       </dl>
       ${a.esito === 'scartato' ? `<p class="su">Scartato dai filtri: ${esc((a.motiviScarto || []).join(', '))}</p>` : ''}
+      ${a.compromessi?.length ? `<p><span class="chip compromesso">🔻 Compromesso: ${esc(a.compromessi.map((k) => NOMI_COMPROMESSI[k] || k).join(', '))}</span></p>` : ''}
       ${a.daVerificare?.length ? `<p><span class="chip verifica">⚠️ Da verificare: ${esc(a.daVerificare.map((k) => NOMI_CAMPI[k] || k).join(', '))}</span></p>` : ''}
     </section>
 
