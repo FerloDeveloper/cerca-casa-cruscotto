@@ -378,7 +378,7 @@ function render() {
   aggiornaBadge();
   const v = $('#vista');
   if (r.vista === 'impostazioni') { $('#titolo').textContent = 'Impostazioni'; v.innerHTML = vistaImpostazioni(); return legaImpostazioni(); }
-  if (!Api.configurata()) { $('#titolo').textContent = 'Cerca Casa'; v.innerHTML = vistaBenvenuto(); return; }
+  if (!Api.configurata()) { $('#titolo').textContent = 'Cerca Casa'; v.innerHTML = vistaBannerInstalla() + vistaBenvenuto(); return legaInstalla(); }
   if (r.vista === 'annuncio') return renderDettaglio(r.id);
   if (r.vista === 'pipeline') { $('#titolo').textContent = 'Percorso'; v.innerHTML = vistaPipeline(); legaPipeline(); return accendi(); }
   $('#titolo').textContent = 'Cerca Casa';
@@ -463,6 +463,7 @@ function vistaLista() {
   const pil = (attr, val, testo, on, n) => `<button type="button" class="pillola${on ? ' attiva' : ''}" ${attr}="${esc(val)}">${testo}${n != null ? `<span class="n">${n}</span>` : ''}</button>`;
   return `
     ${vistaEroe()}
+    ${vistaBannerInstalla()}
     ${vistaVetrina()}
     <div class="barra-filtri">
       <div class="segmenti" role="tablist">${seg('', 'Tutte')}${seg('vendita', 'Vendita')}${seg('affitto', 'Affitto')}</div>
@@ -553,6 +554,7 @@ function schedaAnnuncio(a, i) {
 }
 
 function legaLista() {
+  legaInstalla();
   const salvaFiltri = () => { Pref.scrivi('filtri', S.filtri); render(); };
   $$('[data-contratto]').forEach((b) => { b.onclick = () => { S.filtri.contratto = b.dataset.contratto; S.filtri.zona = ''; vibra(8); salvaFiltri(); }; });
   $$('[data-zona]').forEach((b) => { b.onclick = () => { S.filtri.zona = b.dataset.zona; vibra(8); salvaFiltri(); }; });
@@ -987,6 +989,14 @@ function vistaImpostazioni() {
       <div class="campo"><label for="i-nome">Il tuo nome</label><input id="i-nome" type="text" maxlength="40" autocomplete="given-name" placeholder="Es. Gianluca" value="${esc(mioNome())}"></div>
       <button class="bottone secondario" id="i-salva-nome">Salva il nome</button>
     </section>
+    ${vistaAspetto()}
+    <section class="blocco">
+      <h3>📲 App</h3>
+      ${Installa.installata
+    ? '<p class="tenue" style="margin:0">✅ È già installata su questo telefono: la trovi tra le app, con la sua icona.</p>'
+    : `<p class="tenue" style="margin-top:0">Mettila sulla schermata Home: si apre come un'app, a tutto schermo, anche senza rete.</p>
+      <button class="bottone" data-installa>${IOS ? 'Come installarla su iPhone' : 'Installa l\'app'}</button>`}
+    </section>
     <section class="blocco">
       <h3>ℹ️ Informazioni</h3>
       <p class="tenue">I dati restano sul vostro Google Sheet. Qui sono salvati solo indirizzo, token e quali annunci avete già aperto, nel browser di questo telefono.</p>
@@ -996,6 +1006,8 @@ function vistaImpostazioni() {
 }
 
 function legaImpostazioni() {
+  legaInstalla();
+  legaAspetto();
   $('#i-mostra').onclick = () => { const t = $('#i-token'); t.type = t.type === 'password' ? 'text' : 'password'; };
   $('#i-salva-nome').onclick = () => {
     const n = $('#i-nome').value.trim().slice(0, 40);
@@ -1055,6 +1067,144 @@ function datiDemo() {
   };
 }
 
+// ───────────── Aspetto: tema e palette ─────────────
+const PALETTE = [
+  ['castelli', 'Castelli', '#1d6a5f', '#d4623a'], ['terracotta', 'Terracotta', '#b4532f', '#2f7f9e'],
+  ['mare', 'Mare', '#1f6fa8', '#f08a24'], ['lavanda', 'Lavanda', '#6a55a8', '#e05c8a'],
+  ['tramonto', 'Tramonto', '#c2473b', '#e7a614'], ['grafite', 'Grafite', '#3d4652', '#e7a614'],
+];
+const TEMI = [['auto', '🌗 Auto'], ['chiaro', '☀️ Chiaro'], ['scuro', '🌙 Scuro']];
+const mediaScuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+
+function applicaAspetto() {
+  const tema = Pref.leggi('tema', 'auto');
+  const palette = Pref.leggi('palette', 'castelli');
+  const h = document.documentElement;
+  h.classList.toggle('scuro', tema === 'scuro' || (tema === 'auto' && !!mediaScuro?.matches));
+  if (palette && palette !== 'castelli') h.setAttribute('data-palette', palette); else h.removeAttribute('data-palette');
+  // Colore della barra del telefono = inizio della sfumatura della testata.
+  const g1 = getComputedStyle(h).getPropertyValue('--g1').trim();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && g1) meta.setAttribute('content', g1);
+}
+mediaScuro?.addEventListener?.('change', () => { if (Pref.leggi('tema', 'auto') === 'auto') applicaAspetto(); });
+
+function vistaAspetto() {
+  const tema = Pref.leggi('tema', 'auto');
+  const palette = Pref.leggi('palette', 'castelli');
+  return `
+    <section class="blocco">
+      <h3>🎨 Aspetto</h3>
+      <div class="segmenti" role="radiogroup" aria-label="Tema">
+        ${TEMI.map(([k, n]) => `<button type="button" role="radio" aria-checked="${tema === k}" class="${tema === k ? 'attivo' : ''}" data-tema="${k}">${n}</button>`).join('')}
+      </div>
+      <div class="tavolozza" role="radiogroup" aria-label="Colori">
+        ${PALETTE.map(([k, n, c1, c2]) => `<button type="button" role="radio" aria-checked="${palette === k}" class="campione${palette === k ? ' scelto' : ''}" data-palette="${k}" style="--c1:${c1};--c2:${c2}"><i></i><span>${n}</span></button>`).join('')}
+      </div>
+      <p class="tenue" style="margin-bottom:0">«Auto» segue il tema del telefono. La scelta vale solo su questo dispositivo.</p>
+    </section>`;
+}
+
+function legaAspetto() {
+  $$('[data-tema]').forEach((b) => { b.onclick = () => { Pref.scrivi('tema', b.dataset.tema); vibra(8); applicaAspetto(); render(); }; });
+  $$('button[data-palette]').forEach((b) => {
+    b.onclick = () => {
+      Pref.scrivi('palette', b.dataset.palette);
+      vibra(12);
+      applicaAspetto();
+      render();
+      const nuovo = $('button[data-palette="' + b.dataset.palette + '"]');
+      if (nuovo) { const [x, y] = centro(nuovo); festa(x, y, 'cuori'); }
+    };
+  });
+}
+
+// ───────────── Installazione sulla schermata Home ─────────────
+// Android e PC (Chrome, Edge): l'evento beforeinstallprompt si tiene da parte e si usa al tocco
+// su «Installa». iPhone (Safari) non lo offre: lì si mostrano le istruzioni passo passo.
+const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const Installa = {
+  evento: null,
+  installata: (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true,
+};
+const GIORNI_PAUSA_BANNER = 14;
+
+function puoInstallare() { return !DEMO && !Installa.installata && (!!Installa.evento || IOS); }
+function bannerInPausa() { return Date.now() - Pref.leggi('installaPiuTardi', 0) < GIORNI_PAUSA_BANNER * 864e5; }
+
+function vistaBannerInstalla() {
+  if (!puoInstallare() || bannerInPausa()) return '';
+  return `
+    <section class="banner-installa" role="region" aria-label="Installa l'app">
+      <span class="logo grande" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg></span>
+      <div class="testo-banner">
+        <strong>📲 Mettila sulla schermata Home</strong>
+        <span>Si apre come un'app, a tutto schermo, e la ritrovi con un tocco.</span>
+        <div class="azioni">
+          <button type="button" class="bottone" data-installa>${IOS ? 'Come si fa' : 'Installa'}</button>
+          <button type="button" class="bottone secondario" data-piu-tardi>Più tardi</button>
+        </div>
+      </div>
+    </section>`;
+}
+
+async function installa() {
+  vibra(10);
+  if (Installa.evento) {
+    const ev = Installa.evento;
+    Installa.evento = null;
+    ev.prompt();
+    try {
+      const scelta = await ev.userChoice;
+      if (scelta.outcome !== 'accepted') { Installa.evento = ev; avviso('Va bene: la trovi sempre in Impostazioni → App.'); }
+    } catch (e) { /* il browser ha chiuso la richiesta */ }
+    render();
+  } else if (IOS) {
+    istruzioniIOS();
+  } else {
+    avviso('Apri il menu ⋮ del browser e scegli «Installa app» o «Aggiungi a schermata Home».');
+  }
+}
+
+function istruzioniIOS() {
+  $('#foglio-installa')?.remove();
+  const el = document.createElement('div');
+  el.id = 'foglio-installa';
+  el.className = 'foglio-basso';
+  el.innerHTML = `<div class="foglio-dentro" role="dialog" aria-label="Installare su iPhone">
+    <strong>📲 Installare su iPhone</strong>
+    <ol class="passi">
+      <li>Apri questa pagina con <b>Safari</b> (non funziona dalle altre app).</li>
+      <li>Tocca il pulsante <b>Condividi</b> <span class="ico-ios" aria-hidden="true">⬆︎</span> in basso.</li>
+      <li>Scorri e scegli <b>«Aggiungi alla schermata Home»</b>.</li>
+      <li>Tocca <b>Aggiungi</b> in alto a destra.</li>
+    </ol>
+    <button type="button" class="bottone" data-chiudi>Ho capito</button>
+  </div>`;
+  document.body.appendChild(el);
+  el.onclick = (e) => { if (e.target === el || e.target.closest('[data-chiudi]')) el.remove(); };
+}
+
+function legaInstalla() {
+  $$('[data-installa]').forEach((b) => { b.onclick = installa; });
+  $$('[data-piu-tardi]').forEach((b) => {
+    b.onclick = () => {
+      Pref.scrivi('installaPiuTardi', Date.now());
+      avviso('Ok, te lo ricordo tra ' + GIORNI_PAUSA_BANNER + ' giorni. Intanto è in Impostazioni → App.');
+      render();
+    };
+  });
+}
+
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); Installa.evento = e; render(); });
+window.addEventListener('appinstalled', () => {
+  Installa.installata = true;
+  Installa.evento = null;
+  avviso('🎉 Installata! La trovi tra le app del telefono.', 'ok');
+  festa(innerWidth / 2, innerHeight / 3);
+  render();
+});
+
 // ───────────── Avvio ─────────────
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 $('#aggiorna').onclick = () => { vibra(8); carica(); };
@@ -1067,5 +1217,6 @@ if ('serviceWorker' in navigator && !DEMO) {
   navigator.serviceWorker.register('sw.js').catch(() => { /* senza service worker funziona lo stesso, solo non offline */ });
 }
 
+applicaAspetto();
 render();
 carica();

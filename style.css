@@ -9,10 +9,15 @@
   --testo: #18201d;
   --tenue: #5f6a65;
   --linea: #e4ddcf;
-  --primario: #0f3d38;
-  --primario-2: #1d6a5f;
-  --primario-chiaro: #e1efe9;
-  --accento: #d4623a;
+  /* Palette (sostituita da html[data-palette]): sfumatura di testata, colore principale, accento. */
+  --g1: #0f3d38; --g2: #165a50; --g3: #1d6a5f;
+  --p2: #1d6a5f; --p2-scuro: #58b8a4;
+  --pc: #e1efe9; --pc-scuro: #1d2d28;
+  --acc: #d4623a; --acc-scuro: #ef8763;
+  --primario: var(--g1);
+  --primario-2: var(--p2);
+  --primario-chiaro: var(--pc);
+  --accento: var(--acc);
   --accento-chiaro: #fbe6dc;
   --oro: #e7a614;
   --oro-2: #f6cf5a;
@@ -30,24 +35,30 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+html.scuro {
     --sfondo: #0f1412;
     --sfondo-2: #151c19;
     --carta: #19211e;
     --testo: #e9eeeb;
     --tenue: #98a39e;
     --linea: #28322e;
-    --primario: #0c2723;
-    --primario-2: #58b8a4;
-    --primario-chiaro: #1d2d28;
-    --accento: #ef8763;
+    --primario: var(--g1);
+    --primario-2: var(--p2-scuro);
+    --primario-chiaro: var(--pc-scuro);
+    --accento: var(--acc-scuro);
     --accento-chiaro: #3a2219;
     --ombra: 0 1px 0 rgba(255, 255, 255, .03);
     --ombra-forte: 0 10px 30px rgba(0, 0, 0, .5);
     color-scheme: dark;
   }
-}
+
+
+/* Palette selezionabili dalle Impostazioni (html[data-palette]); «castelli» è quella di partenza. */
+html[data-palette="terracotta"] { --g1: #5a2416; --g2: #8a3a22; --g3: #b4532f; --p2: #b4532f; --p2-scuro: #f0906b; --pc: #f8e4da; --pc-scuro: #3a2219; --acc: #2f7f9e; --acc-scuro: #6fbbd8; }
+html[data-palette="mare"] { --g1: #0b2e4f; --g2: #12487a; --g3: #1f6fa8; --p2: #1f6fa8; --p2-scuro: #6fb3ea; --pc: #e0eef9; --pc-scuro: #18283a; --acc: #f08a24; --acc-scuro: #f6a85a; }
+html[data-palette="lavanda"] { --g1: #2e2350; --g2: #4a3a7a; --g3: #6a55a8; --p2: #6a55a8; --p2-scuro: #b4a2f0; --pc: #ece7fa; --pc-scuro: #26203d; --acc: #e05c8a; --acc-scuro: #f08aae; }
+html[data-palette="tramonto"] { --g1: #4a1d3f; --g2: #8c2f4f; --g3: #d0573f; --p2: #c2473b; --p2-scuro: #f2916f; --pc: #fbe4dd; --pc-scuro: #3b1f22; --acc: #e7a614; --acc-scuro: #f6cf5a; }
+html[data-palette="grafite"] { --g1: #1b1f24; --g2: #2a3038; --g3: #3d4652; --p2: #3d4652; --p2-scuro: #aeb9c7; --pc: #e8ebef; --pc-scuro: #23282f; --acc: #e7a614; --acc-scuro: #f6cf5a; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -70,7 +81,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   position: sticky; top: 0; z-index: 10;
   display: flex; align-items: center; gap: 6px;
   padding: calc(8px + env(safe-area-inset-top)) 10px 8px 14px;
-  background: linear-gradient(135deg, #0f3d38 0%, #165a50 60%, #1d6a5f 100%);
+  background: linear-gradient(135deg, var(--g1) 0%, var(--g2) 60%, var(--g3) 100%);
   color: #fff;
   box-shadow: 0 2px 12px rgba(15, 61, 56, .25);
 }
@@ -120,7 +131,7 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px 28px; }
 /* ───────── Eroe: riepilogo della ricerca ───────── */
 .eroe {
   position: relative; overflow: hidden;
-  background: linear-gradient(150deg, #0f3d38 0%, #19594f 55%, #2a7a66 100%);
+  background: linear-gradient(150deg, var(--g1) 0%, var(--g2) 55%, var(--g3) 100%);
   color: #fff; border-radius: 24px; padding: 18px 18px 16px; margin-bottom: 14px;
   box-shadow: var(--ombra-forte);
 }
@@ -150,7 +161,8 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px 28px; }
   border-radius: var(--raggio); border: 1px solid #f3d27a; cursor: pointer;
   box-shadow: 0 8px 24px rgba(231, 166, 20, .25); position: relative; overflow: hidden;
 }
-@media (prefers-color-scheme: dark) { .vetrina { background: linear-gradient(135deg, #2c2410, #3d3012); color: #fbe7ad; border-color: #6b5419; } }
+html.scuro .vetrina { background: linear-gradient(135deg, #2c2410, #3d3012); color: #fbe7ad; border-color: #6b5419; }
+
 .vetrina::before {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%);
@@ -180,7 +192,8 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px 28px; }
 }
 .pillola:active { transform: scale(.95); }
 .pillola.attiva { background: var(--primario-2); border-color: var(--primario-2); color: #fff; }
-@media (prefers-color-scheme: dark) { .pillola.attiva { color: #0c1c19; } }
+html.scuro .pillola.attiva { color: #0b1512; }
+
 .pillola .n { opacity: .65; margin-left: 4px; font-weight: 700; }
 .riga-conteggio { display: flex; align-items: center; justify-content: space-between; margin: 6px 2px 10px; font-size: 13px; color: var(--tenue); }
 .riga-conteggio select { border: 0; background: none; color: var(--primario-2); font-weight: 700; font-size: 13px; cursor: pointer; }
@@ -229,11 +242,10 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px 28px; }
 .chip.ce { background: #e6f4ea; color: #1b5e33; }
 .chip.ce.media { background: #fff4d6; color: #7a5600; }
 .chip.ce.bassa { background: #fde2e1; color: #8a1f17; }
-@media (prefers-color-scheme: dark) {
-  .chip.verifica, .chip.ce.media { background: #3a2f17; color: #f4cf86; }
-  .chip.compromesso, .chip.ce.bassa { background: #3d1d1b; color: #f2a29b; }
-  .chip.ce { background: #18321f; color: #9fe0b3; }
-}
+html.scuro .chip.verifica, html.scuro .chip.ce.media { background: #3a2f17; color: #f4cf86; }
+html.scuro .chip.compromesso, html.scuro .chip.ce.bassa { background: #3d1d1b; color: #f2a29b; }
+html.scuro .chip.ce { background: #18321f; color: #9fe0b3; }
+
 
 /* Foto di copertina (dall'email del portale) */
 .copertina {
@@ -254,7 +266,35 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px 28px; }
 .vetrina .mini-foto { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; flex: none; position: relative; }
 .chip.voto-si { background: #ffe1e6; color: #b3123a; }
 .chip.voto-no { background: var(--sfondo-2); color: var(--tenue); }
-@media (prefers-color-scheme: dark) { .chip.voto-si { background: #3d1a22; color: #ff9db2; } }
+html.scuro .chip.voto-si { background: #3d1a22; color: #ff9db2; }
+
+
+/* Aspetto: campioni di colore */
+.tavolozza { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.campione {
+  display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 14px; cursor: pointer;
+  border: 2px solid var(--linea); background: var(--sfondo); color: var(--testo); font-weight: 700; font-size: 13.5px;
+  transition: border-color .2s, transform .15s;
+}
+.campione:active { transform: scale(.95); }
+.campione i { width: 26px; height: 26px; border-radius: 50%; flex: none; background: conic-gradient(var(--c1) 0 62%, var(--c2) 62% 100%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+.campione.scelto { border-color: var(--primario-2); background: var(--primario-chiaro); }
+.campione.scelto i { animation: pop .45s var(--molla); }
+
+/* Invito a installare l'app */
+.banner-installa {
+  display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; padding: 14px;
+  background: var(--carta); border: 1px solid color-mix(in srgb, var(--primario-2) 35%, var(--linea));
+  border-radius: var(--raggio); box-shadow: var(--ombra); animation: entra .45s var(--morbida) both;
+}
+.logo.grande { width: 48px; height: 48px; border-radius: 14px; }
+.logo.grande svg { width: 26px; height: 26px; }
+.testo-banner { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.testo-banner span { font-size: 13.5px; color: var(--tenue); }
+.testo-banner .azioni { margin-top: 8px; }
+.testo-banner .bottone { padding: 9px 14px; }
+.passi { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.ico-ios { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid currentColor; border-radius: 6px; font-size: 13px; vertical-align: middle; }
 
 /* Foglio dal basso: motivi del «no» */
 .foglio-basso { position: fixed; inset: 0; z-index: 25; background: rgba(0, 0, 0, .25); display: flex; align-items: flex-end; justify-content: center; animation: sale .25s ease-out; }
@@ -316,7 +356,8 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px 28px; }
 .intestazione h2 { margin: 0 0 4px; font-size: 19px; line-height: 1.25; }
 .verdetto { margin-top: 12px; padding: 10px 12px; border-radius: var(--raggio-s); font-weight: 700; font-size: 14px; background: var(--primario-chiaro); }
 .verdetto.top { background: linear-gradient(135deg, #fff4cf, #ffe3a0); color: #4a3500; }
-@media (prefers-color-scheme: dark) { .verdetto.top { background: #3a2f12; color: #fbe3a0; } }
+html.scuro .verdetto.top { background: #3a2f12; color: #fbe3a0; }
+
 .dati { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .dato { background: var(--sfondo); border-radius: var(--raggio-s); padding: 10px 8px; text-align: center; }
 .dato b { display: block; font-size: 17px; font-weight: 800; }
@@ -388,11 +429,12 @@ details.ripiega[open] summary { margin-bottom: 12px; }
 .bottone {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 12px 16px; border-radius: 14px; border: 0;
-  background: linear-gradient(135deg, var(--primario-2), #12544b); color: #fff; text-decoration: none;
+  background: linear-gradient(135deg, var(--primario-2), var(--g2)); color: #fff; text-decoration: none;
   font-weight: 750; cursor: pointer; box-shadow: 0 4px 14px rgba(29, 106, 95, .3);
   transition: transform .15s var(--morbida), box-shadow .2s;
 }
-@media (prefers-color-scheme: dark) { .bottone { background: linear-gradient(135deg, #58b8a4, #3d9886); color: #08201b; } }
+html.scuro .bottone { background: linear-gradient(135deg, var(--p2-scuro), color-mix(in srgb, var(--p2-scuro) 75%, #000)); color: #0b1512; }
+
 .bottone:active { transform: scale(.96); }
 .bottone svg { width: 18px; height: 18px; }
 .bottone.secondario { background: var(--sfondo-2); color: var(--testo); box-shadow: none; }
@@ -445,7 +487,7 @@ details.ripiega[open] summary { margin-bottom: 12px; }
 .avviso .testo { flex: 1; }
 .avviso button { background: none; border: 0; color: var(--oro-2); font-weight: 800; cursor: pointer; padding: 4px 6px; }
 .avviso.errore { background: var(--rosso); }
-.avviso.ok { background: linear-gradient(135deg, #0f3d38, #1d6a5f); }
+.avviso.ok { background: linear-gradient(135deg, var(--g1), var(--g3)); }
 
 /* Coriandoli */
 .festa { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }

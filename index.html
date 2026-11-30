@@ -9,6 +9,18 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <script>
+    /* Tema e palette prima del primo disegno, per non vedere il lampo dei colori sbagliati. */
+    (function () {
+      var leggi = function (k, d) { try { var v = localStorage.getItem('cercaCasa.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+      var tema = leggi('tema', 'auto');
+      var scuro = tema === 'scuro' || (tema === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+      var h = document.documentElement;
+      if (scuro) h.classList.add('scuro');
+      var p = leggi('palette', 'castelli');
+      if (p && p !== 'castelli') h.setAttribute('data-palette', p);
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
