@@ -256,6 +256,25 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px 28px; }
 .chip.voto-no { background: var(--sfondo-2); color: var(--tenue); }
 @media (prefers-color-scheme: dark) { .chip.voto-si { background: #3d1a22; color: #ff9db2; } }
 
+/* Foglio dal basso: motivi del «no» */
+.foglio-basso { position: fixed; inset: 0; z-index: 25; background: rgba(0, 0, 0, .25); display: flex; align-items: flex-end; justify-content: center; animation: sale .25s ease-out; }
+.foglio-dentro {
+  width: 100%; max-width: 560px; background: var(--carta); border-radius: 22px 22px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+  box-shadow: var(--ombra-forte); display: flex; flex-direction: column; gap: 12px;
+}
+.opzioni.motivi { gap: 8px; }
+
+/* Visita */
+.visita { margin-top: 14px; }
+.visita label { display: block; font-size: 13.5px; color: var(--tenue); margin-bottom: 5px; font-weight: 600; }
+.riga-campo { display: flex; gap: 8px; }
+.riga-campo input { flex: 1; min-width: 0; padding: 11px 12px; border: 1px solid var(--linea); border-radius: var(--raggio-s); background: var(--sfondo); }
+.riga-visita { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linea); cursor: pointer; }
+.riga-visita:last-child { border-bottom: 0; }
+.riga-visita strong { text-transform: capitalize; }
+.conta-persona { margin-top: 10px; }
+.conta-persona > strong { display: block; margin-bottom: 8px; }
+
 /* Portali */
 .portale { font-size: 10.5px; font-weight: 900; letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; color: #fff; text-transform: uppercase; }
 .p-immobiliare { background: #e2001a; }

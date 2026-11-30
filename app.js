@@ -64,6 +64,9 @@ const euro = (n) => (n == null ? '—' : Math.round(n).toLocaleString('it-IT') +
 const perc = (x) => { const p = Math.round(x * 100); return (p > 0 ? '+' : p < 0 ? '−' : '±') + Math.abs(p) + '%'; };
 const data = (iso) => { try { return new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return iso; } };
 const ora = (iso) => { try { return new Date(iso).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return iso; } };
+/** Da ISO a «aaaa-mm-ggThh:mm» nell'ora locale, per <input type="datetime-local">. */
+const perInput = (iso) => { const d = new Date(iso); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+const quandoVisita = (iso) => new Date(iso).toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const siNo = (v) => (v === true ? 'Sì' : v === false ? 'No' : '—');
 const calmo = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const vibra = (ms = 12) => { try { if (!calmo()) navigator.vibrate?.(ms); } catch (e) { /* niente vibrazione */ } };
@@ -186,6 +189,9 @@ const Api = {
       if (campi.stato) a.stato = campi.stato;
       if (campi.note != null) a.note = campi.note;
       if (campi.voto) votoLocale(a, campi.voto.nome, campi.voto.valore);
+      if (campi.motivo) motivoLocale(a, campi.motivo.nome, campi.motivo.motivo);
+      if (campi.visita !== undefined) { a.visita = campi.visita ? { data: new Date(campi.visita.data).toISOString(), avvisata: false } : null; if (a.visita && ['nuovo', 'interessante', 'contattato'].includes(a.stato)) a.stato = 'visitaFissata'; }
+      if (campi.incaricato !== undefined) a.incaricato = campi.incaricato || null;
       return a;
     }
     // text/plain: niente richiesta preliminare CORS (Apps Script non la gestisce).
@@ -292,6 +298,56 @@ async function vota(id, valore, messaggio, opz = {}) {
   });
   if (!ok) { a.stato = prima.stato; a.voti = prima.voti; render(); }
   aggiornaBadge();
+}
+
+// ───────────── Motivi dello scarto ─────────────
+const MOTIVI_NO = [['prezzo', '💶 Prezzo'], ['zona', '📍 Zona'], ['piccola', '📐 Piccola'], ['luce', '🌑 Poca luce'], ['rumore', '🔊 Rumore'], ['lavori', '🛠️ Lavori']];
+const NOMI_MOTIVI = Object.fromEntries(MOTIVI_NO);
+
+function motivoLocale(a, nome, motivo) {
+  a.motiviNo = JSON.parse(JSON.stringify(a.motiviNo || {}));
+  const l = a.motiviNo[nome] || [];
+  const i = l.indexOf(motivo);
+  if (i >= 0) l.splice(i, 1); else l.push(motivo);
+  if (l.length) a.motiviNo[nome] = l; else delete a.motiviNo[nome];
+}
+
+/** Foglio dal basso, facoltativo: perché non ti piace? Un tocco per motivo, si chiude da solo. */
+function chiediMotivi(id) {
+  const nome = mioNome();
+  const a = S.annunci.find((x) => x.id === id);
+  if (!nome || !a) return;
+  $('#foglio-motivi')?.remove();
+  const el = document.createElement('div');
+  el.id = 'foglio-motivi';
+  el.className = 'foglio-basso';
+  const disegna = () => {
+    const scelti = (a.motiviNo || {})[nome] || [];
+    el.innerHTML = `<div class="foglio-dentro" role="dialog" aria-label="Perché no?">
+      <strong>Perché no? <span class="tenue">(facoltativo)</span></strong>
+      <div class="opzioni motivi">${MOTIVI_NO.map(([k, n]) => `<button type="button" class="pillola${scelti.includes(k) ? ' attiva' : ''}" data-motivo="${k}">${n}</button>`).join('')}</div>
+      <button type="button" class="bottone secondario" data-chiudi>Fatto</button>
+    </div>`;
+  };
+  disegna();
+  document.body.appendChild(el);
+  let timer = setTimeout(() => el.remove(), 9000);
+  el.onclick = (e) => {
+    const m = e.target.closest('[data-motivo]');
+    if (m) {
+      vibra(8);
+      motivoLocale(a, nome, m.dataset.motivo);
+      disegna();
+      clearTimeout(timer); timer = setTimeout(() => el.remove(), 6000);
+      salva(id, { motivo: { nome, motivo: m.dataset.motivo } }, null, { silenzioso: true });
+      return;
+    }
+    if (e.target.closest('[data-chiudi]') || e.target === el) { el.remove(); render(); }
+  };
+}
+
+function chipMotivi(a) {
+  return Object.keys(a.motiviNo || {}).map((p) => `<span class="chip voto-no">✕ ${esc(p)}: ${esc(a.motiviNo[p].map((m) => NOMI_MOTIVI[m] || m).join(', '))}</span>`).join('');
 }
 
 function chipVoti(a) {
@@ -549,7 +605,10 @@ function legaLista() {
         segnaVisto(id);
         const restaViva = mioNome() && siDi(a).some((k) => k !== mioNome());
         if (!restaViva) el.classList.add('via');
-        setTimeout(() => vota(id, 'no', restaViva ? '✕ Il tuo voto è «no», ma all\'altra persona piace: resta in lista.' : 'Scartata.', { annullabile: true }), restaViva ? 0 : 300);
+        setTimeout(() => {
+          vota(id, 'no', restaViva ? '✕ Il tuo voto è «no», ma all\'altra persona piace: resta in lista.' : 'Scartata.', { annullabile: true });
+          chiediMotivi(id);
+        }, restaViva ? 0 : 300);
       }
     };
     el.onkeydown = (e) => { if (e.key === 'Enter' && e.target === el) apri(id); };
@@ -666,6 +725,16 @@ function vistaDettaglio(a) {
         ${ordineStati.map((st, i) => `<button type="button" class="tappa${st === a.stato ? ' attuale' : i < iStato ? ' fatta' : ''}" data-stato="${st}">${i < iStato ? '✓ ' : ''}${esc(NOMI_STATI[st])}</button>`).join('')}
         <button type="button" class="tappa${a.stato === 'scartato' ? ' attuale' : ''}" data-stato="scartato">✕ Scartata</button>
       </div>
+      ${a.incaricato || chipMotivi(a) ? `<div class="icone">${a.incaricato ? `<span class="chip">📞 Chiama ${esc(a.incaricato)}</span>` : ''}${chipMotivi(a)}</div>` : ''}
+      <div class="visita">
+        <label for="d-visita">📅 Visita</label>
+        <div class="riga-campo">
+          <input id="d-visita" type="datetime-local" value="${a.visita?.data ? esc(perInput(a.visita.data)) : ''}">
+          <button type="button" class="bottone" id="d-salva-visita">${a.visita?.data ? 'Sposta' : 'Fissa'}</button>
+          ${a.visita?.data ? '<button type="button" class="bottone secondario" id="d-togli-visita" aria-label="Togli la visita">✕</button>' : ''}
+        </div>
+        <p class="tenue">${a.visita?.data ? '🔔 Il giorno prima arriva il promemoria su Telegram con Maps e le domande da fare.' : 'Scegli giorno e ora: il giorno prima vi arriva un promemoria su Telegram.'}</p>
+      </div>
       <div class="campo" style="margin-top:12px"><label for="d-note">Note</label><textarea id="d-note" placeholder="Telefonate, impressioni, domande per la visita…">${esc(a.note || '')}</textarea></div>
       <button class="bottone secondario" id="d-salva-note">Salva le note</button>
     </section>
@@ -757,6 +826,18 @@ const MESSAGGI_TAPPA = {
 
 function legaDettaglio(a) {
   $('#d-salva-note').onclick = () => salva(a.id, { note: $('#d-note').value }, '📝 Note salvate.');
+  $('#d-salva-visita').onclick = (e) => {
+    const v = $('#d-visita').value;
+    if (!v) { avviso('Scegli giorno e ora della visita.', 'errore'); return; }
+    const d = new Date(v);
+    if (d < new Date()) { avviso('Questa data è già passata.', 'errore'); return; }
+    const [x, y] = centro(e.currentTarget);
+    festa(x, y);
+    vibra(14);
+    salva(a.id, { visita: { data: d.toISOString() } }, '📅 Visita fissata per ' + d.toLocaleString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + '.');
+  };
+  const togli = $('#d-togli-visita');
+  if (togli) togli.onclick = () => salva(a.id, { visita: null }, 'Visita tolta.');
   $('#d-rianalizza').onclick = () => salva(a.id, { descrizione: $('#d-descrizione').value }, '✨ Descrizione analizzata, punteggio ricalcolato.');
   $('#d-salva-manuali').onclick = () => salva(a.id, { manuali: leggiManuali() }, '✏️ Correzioni salvate, punteggio ricalcolato.');
   const auto = $('#m-esterno-auto');
@@ -793,6 +874,38 @@ function legaDettaglio(a) {
 }
 
 // ───────────── Percorso (pipeline) ─────────────
+/** Le visite in arrivo, dalla più vicina. */
+function vistaProssimeVisite() {
+  const l = S.annunci.filter((a) => a.visita?.data && new Date(a.visita.data) > Date.now() - 3 * 3600e3)
+    .sort((a, b) => new Date(a.visita.data) - new Date(b.visita.data));
+  if (!l.length) return '';
+  return `<section class="blocco"><h3>📅 Prossime visite</h3>
+    ${l.map((a) => `<div class="riga-visita" data-id="${esc(a.id)}" role="button" tabindex="0"><strong>${esc(quandoVisita(a.visita.data))}</strong><span>${esc(a.zona || '?')} · ${euro(a.prezzo)}${a.contratto === 'affitto' ? '/mese' : ''}</span></div>`).join('')}
+  </section>`;
+}
+
+/** Cosa conta per ciascuno: i motivi dei «no» sommati su tutte le case. */
+function vistaCosaConta() {
+  const per = {};
+  S.annunci.forEach((a) => Object.keys(a.motiviNo || {}).forEach((p) => {
+    per[p] = per[p] || {};
+    a.motiviNo[p].forEach((m) => { per[p][m] = (per[p][m] || 0) + 1; });
+  }));
+  const persone = Object.keys(per);
+  if (!persone.length) return '';
+  return `<section class="blocco"><h3>🧠 Cosa conta per voi</h3>
+    <p class="tenue" style="margin-top:0">Dai motivi dei vostri ✕: utile per capirvi e per regolare i filtri.</p>
+    ${persone.map((p) => {
+    const tot = Object.values(per[p]).reduce((s, n) => s + n, 0);
+    return `<div class="conta-persona"><strong>${esc(p)}</strong>
+      ${Object.entries(per[p]).sort((x, y) => y[1] - x[1]).map(([m, n]) => `
+        <div class="voce-punti"><span class="em">${esc((NOMI_MOTIVI[m] || m).split(' ')[0])}</span><span>${esc((NOMI_MOTIVI[m] || m).split(' ').slice(1).join(' '))}</span><strong>${n}</strong>
+        <span class="barretta"><i data-w="${Math.round(100 * n / tot)}"></i></span></div>`).join('')}
+    </div>`;
+  }).join('')}
+  </section>`;
+}
+
 function vistaPipeline() {
   const conte = COLONNE_PIPELINE.map((st) => S.annunci.filter((a) => a.stato === st).length);
   const piuAvanti = conte.reduce((m, n, i) => (n ? i : m), -1);
@@ -810,13 +923,15 @@ function vistaPipeline() {
       </div>
       <div class="binario-nomi">${COLONNE_PIPELINE.map((st) => `<span>${esc(NOMI_STATI[st])}</span>`).join('')}</div>
     </section>
+    ${vistaProssimeVisite()}
+    ${vistaCosaConta()}
     <div class="pipeline">${COLONNE_PIPELINE.map((st, i) => {
     const lista = S.annunci.filter((a) => a.stato === st).sort((x, y) => y.punteggio - x.punteggio);
     return `<section class="colonna"><h3><span>${esc(NOMI_STATI[st])}</span><span class="n">${lista.length}</span></h3>
       ${lista.map((a, j) => `
         <div class="mini" data-id="${esc(a.id)}" style="--i:${j}">
           ${anello(a.punteggio)}
-          <div style="min-width:0"><strong>${esc(a.zona || 'Zona ?')}</strong><div class="tenue">${euro(a.prezzo)}${a.contratto === 'affitto' ? '/mese' : ''}${a.mq ? ' · ' + a.mq + ' m²' : ''}</div></div>
+          <div style="min-width:0"><strong>${esc(a.zona || 'Zona ?')}</strong><div class="tenue">${euro(a.prezzo)}${a.contratto === 'affitto' ? '/mese' : ''}${a.mq ? ' · ' + a.mq + ' m²' : ''}</div>${a.visita?.data ? `<div class="chip" style="margin-top:4px">📅 ${esc(quandoVisita(a.visita.data))}</div>` : ''}${a.incaricato ? `<div class="tenue">📞 ${esc(a.incaricato)}</div>` : ''}</div>
           <div class="sposta">
             <button data-sposta="${i - 1}" ${i === 0 ? 'disabled' : ''} aria-label="Tappa precedente">← indietro</button>
             <button data-sposta="${i + 1}" ${i === COLONNE_PIPELINE.length - 1 ? 'disabled' : ''} aria-label="Tappa successiva">avanti →</button>
@@ -827,6 +942,11 @@ function vistaPipeline() {
 }
 
 function legaPipeline() {
+  $$('.riga-visita').forEach((el) => {
+    const apri = () => { location.hash = '#/annuncio/' + encodeURIComponent(el.dataset.id); };
+    el.onclick = apri;
+    el.onkeydown = (e) => { if (e.key === 'Enter') apri(); };
+  });
   $$('.mini').forEach((el) => {
     el.onclick = (e) => {
       const b = e.target.closest('button[data-sposta]');
@@ -927,7 +1047,8 @@ function datiDemo() {
       crea('d1', 'idealista', 'Romanina', 'vendita', 198000, 85, 3, 3, 'nuovo', [18, 7.5, 10, 15, 10, 4, 15, 5, 8]),
       crea('d2', 'immobiliare', 'Tor Vergata', 'vendita', 169000, 78, 3, 20, 'nuovo', [14, 10, 2, 0, 6, 0, 12, 0, 5]),
       crea('d3', 'casa', 'Marino', 'affitto', 700, 98, 3, 30, 'interessante', [10, 10, 10, 15, 0, 0, 12, 0, 5], { voti: { Tu: 'si', Partner: 'si' } }),
-      crea('d4', 'subito', 'Borghesiana', 'vendita', 152000, 90, 4, 50, 'visitaFissata', [16, 10, 10, 0, 6, 4, 6, 5, 5], { compromessi: ['pianoTerra'] }),
+      crea('d4', 'subito', 'Borghesiana', 'vendita', 152000, 90, 4, 50, 'visitaFissata', [16, 10, 10, 0, 6, 4, 6, 5, 5], { compromessi: ['pianoTerra'], visita: { data: new Date(ora0 + 30 * 3600e3).toISOString() }, incaricato: 'Tu' }),
+      crea('d7', 'casa', 'Giardinetti', 'affitto', 950, 70, 3, 40, 'scartato', [10, 3, 2, 0, 0, 0, 0, 0, 5], { voti: { Tu: 'no', Partner: 'no' }, motiviNo: { Tu: ['prezzo', 'zona'], Partner: ['luce'] } }),
       crea('d5', 'idealista', 'Ciampino', 'affitto', 900, 80, 3, 70, 'nuovo', [10, 2.5, 2, 0, 0, 0, 15, 0, 5]),
       crea('d6', 'immobiliare', 'Torre Angela', 'vendita', 210000, 95, 4, 100, 'contattato', [8, 5, 10, 0, 0, 0, 6, 0, 5], { compromessi: ['mansardato'] }),
     ],
