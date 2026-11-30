@@ -17,7 +17,7 @@ const Pref = {
 };
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const FILTRI_BASE = { contratto: '', zona: '', soloVerifica: false, preferite: false, tutti: false, ordine: 'punteggio' };
+const FILTRI_BASE = { contratto: '', zona: '', soloVerifica: false, preferite: false, entrambi: false, tutti: false, ordine: 'punteggio' };
 
 // ───────────── Stato ─────────────
 const S = {
@@ -182,8 +182,11 @@ const Api = {
 
   async aggiorna(id, campi) {
     if (DEMO) {
-      const a = S.annunci.find((x) => x.id === id);
-      return Object.assign({}, a, campi.stato ? { stato: campi.stato } : {}, campi.note != null ? { note: campi.note } : {});
+      const a = JSON.parse(JSON.stringify(S.annunci.find((x) => x.id === id)));
+      if (campi.stato) a.stato = campi.stato;
+      if (campi.note != null) a.note = campi.note;
+      if (campi.voto) votoLocale(a, campi.voto.nome, campi.voto.valore);
+      return a;
     }
     // text/plain: niente richiesta preliminare CORS (Apps Script non la gestisce).
     const r = await fetch(this.url, {
@@ -254,6 +257,49 @@ async function cambiaStato(id, stato, messaggio, opz = {}) {
   aggiornaBadge();
 }
 
+// ───────────── Voti (due persone) ─────────────
+const mioNome = () => String(Pref.leggi('nome', '') || '').trim();
+const mioVoto = (a) => (mioNome() ? (a.voti || {})[mioNome()] : undefined);
+const siDi = (a) => Object.keys(a.voti || {}).filter((k) => a.voti[k] === 'si');
+const noDi = (a) => Object.keys(a.voti || {}).filter((k) => a.voti[k] === 'no');
+const piaceAMe = (a) => (mioNome() ? mioVoto(a) === 'si' : a.stato !== 'nuovo' && a.stato !== 'scartato');
+
+/** Stessa regola di applicaVoto (annuncio.gs), per aggiornare subito lo schermo. */
+function votoLocale(a, nome, valore) {
+  a.voti = Object.assign({}, a.voti || {});
+  if (valore == null) delete a.voti[nome]; else a.voti[nome] = valore;
+  const si = siDi(a).length;
+  if (valore === 'si' && (a.stato === 'nuovo' || a.stato === 'scartato')) a.stato = 'interessante';
+  if (valore === 'no' && si === 0 && (a.stato === 'nuovo' || a.stato === 'interessante')) a.stato = 'scartato';
+}
+
+/** Vota col proprio nome; senza nome impostato si comporta come prima (solo stato). */
+async function vota(id, valore, messaggio, opz = {}) {
+  const a = S.annunci.find((x) => x.id === id);
+  if (!a) return;
+  const nome = mioNome();
+  if (!nome) {
+    if (valore === 'si') return cambiaStato(id, 'interessante', messaggio);
+    if (valore === 'no') return cambiaStato(id, 'scartato', messaggio, { annullabile: true });
+    return cambiaStato(id, 'nuovo', messaggio);
+  }
+  const prima = { stato: a.stato, voto: (a.voti || {})[nome] ?? null, voti: Object.assign({}, a.voti) };
+  votoLocale(a, nome, valore);
+  render();
+  const ok = await salva(id, { voto: { nome, valore } }, messaggio, {
+    silenzioso: true,
+    azione: opz.annullabile ? { etichetta: 'Annulla', fai: () => salva(id, { stato: prima.stato, voto: { nome, valore: prima.voto } }, 'Ripristinato.') } : null,
+  });
+  if (!ok) { a.stato = prima.stato; a.voti = prima.voti; render(); }
+  aggiornaBadge();
+}
+
+function chipVoti(a) {
+  const si = siDi(a), no = noDi(a);
+  return (si.length ? `<span class="chip voto-si">❤️ ${esc(si.join(' + '))}</span>` : '')
+    + (no.length ? `<span class="chip voto-no">✕ ${esc(no.join(' + '))}</span>` : '');
+}
+
 // ───────────── Navigazione ─────────────
 function rotta() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -299,6 +345,7 @@ function filtrati() {
     .filter((a) => !f.zona || a.zona === f.zona)
     .filter((a) => !f.soloVerifica || (a.daVerificare && a.daVerificare.length))
     .filter((a) => !f.preferite || (a.stato !== 'nuovo' && a.stato !== 'scartato'))
+    .filter((a) => !f.entrambi || siDi(a).length >= 2)
     .sort(ordini[f.ordine] || ordini.punteggio);
 }
 
@@ -334,6 +381,7 @@ function vistaVetrina() {
   if (!migliore || migliore.punteggio < 45) return '';
   return `
     <div class="vetrina" data-id="${esc(migliore.id)}" role="button" tabindex="0">
+      ${migliore.foto ? `<img class="mini-foto" src="${esc(migliore.foto)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
       ${anello(migliore.punteggio)}
       <div style="min-width:0;position:relative">
         <span class="etichetta-v">🏆 Miglior occasione</span>
@@ -368,6 +416,7 @@ function vistaLista() {
       </div>
       <div class="pillole">
         ${pil('data-interruttore', 'preferite', '❤️ Preferite', f.preferite)}
+        ${pil('data-interruttore', 'entrambi', '💞 Piace a entrambi', f.entrambi)}
         ${pil('data-interruttore', 'soloVerifica', '⚠️ Da verificare', f.soloVerifica)}
         ${pil('data-interruttore', 'tutti', '🗂️ Anche scartate', f.tutti)}
       </div>
@@ -399,7 +448,7 @@ function chipClasse(ce) {
 }
 
 function iconeCriteri(a) {
-  const c = [];
+  const c = [chipVoti(a)];
   c.push(chipClasse(a.classeEnergetica));
   if (a.esterno?.length) c.push(`<span class="chip">🌿 ${esc(a.esterno.join(', '))}</span>`);
   if (a.parcheggio) c.push(`<span class="chip">🚗 ${esc(NOMI_PARCHEGGIO[a.parcheggio] || a.parcheggio)}</span>`);
@@ -423,10 +472,11 @@ const svgVia = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M
 
 function schedaAnnuncio(a, i) {
   const rata = (a.rate || []).find((s) => s.percentuale === S.config?.mutuo?.predefinita) || (a.rate || [])[0];
-  const preferita = a.stato !== 'nuovo' && a.stato !== 'scartato';
+  const preferita = piaceAMe(a);
   return `
-    <article class="scheda ${fascia(a.punteggio) === 'top' ? 'top' : ''}${viva(a) ? '' : ' scartata'}" data-id="${esc(a.id)}" tabindex="0" style="--i:${Math.min(i, 12)}">
+    <article class="scheda ${fascia(a.punteggio) === 'top' ? 'top' : ''}${viva(a) ? '' : ' scartata'}${a.foto ? ' con-foto' : ''}" data-id="${esc(a.id)}" tabindex="0" style="--i:${Math.min(i, 12)}">
       ${nuova(a) && viva(a) ? '<span class="nuova">NUOVA</span>' : ''}
+      ${a.foto ? `<div class="copertina"><img src="${esc(a.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">${siDi(a).length >= 2 ? '<span class="entrambi">💞 Piace a entrambi</span>' : ''}</div>` : ''}
       ${anello(a.punteggio)}
       <div class="corpo">
         <h2>${esc(a.zona || a.zonaTesto || 'Zona da verificare')}</h2>
@@ -475,12 +525,19 @@ function legaLista() {
       e.stopPropagation();
       const a = S.annunci.find((x) => x.id === id);
       if (b.dataset.azione === 'cuore') {
-        if (a.stato === 'nuovo') {
+        segnaVisto(id);
+        if (mioNome()) {
+          if (mioVoto(a) === 'si') { vibra(8); vota(id, null, 'Voto tolto.'); return; }
           const [x, y] = centro(b);
           festa(x, y, 'cuori');
           vibra(18);
-          segnaVisto(id);
-          cambiaStato(id, 'interessante', '❤️ Aggiunta alle preferite: la trovi nel Percorso.');
+          const altri = siDi(a).filter((k) => k !== mioNome());
+          vota(id, 'si', altri.length ? '💞 Piace a entrambi! Mettetela in cima.' : '❤️ Ti piace: la trovi nel Percorso.');
+        } else if (a.stato === 'nuovo') {
+          const [x, y] = centro(b);
+          festa(x, y, 'cuori');
+          vibra(18);
+          cambiaStato(id, 'interessante', '❤️ Aggiunta alle preferite. Scrivi il tuo nome nelle Impostazioni per votare in due.');
         } else if (a.stato === 'interessante') {
           vibra(8);
           cambiaStato(id, 'nuovo', 'Tolta dalle preferite.');
@@ -490,8 +547,9 @@ function legaLista() {
       } else if (b.dataset.azione === 'scarta') {
         vibra(10);
         segnaVisto(id);
-        el.classList.add('via');
-        setTimeout(() => cambiaStato(id, 'scartato', 'Scartata.', { annullabile: true }), 300);
+        const restaViva = mioNome() && siDi(a).some((k) => k !== mioNome());
+        if (!restaViva) el.classList.add('via');
+        setTimeout(() => vota(id, 'no', restaViva ? '✕ Il tuo voto è «no», ma all\'altra persona piace: resta in lista.' : 'Scartata.', { annullabile: true }), restaViva ? 0 : 300);
       }
     };
     el.onkeydown = (e) => { if (e.key === 'Enter' && e.target === el) apri(id); };
@@ -532,11 +590,12 @@ function vistaDettaglio(a) {
   const media = a.zona && S.config?.zone?.[a.zona]?.mediaMq;
   const [clsV, testoV] = verdetto(a);
   const link = (a.portali || []).filter((p) => p.url);
-  const preferita = a.stato !== 'nuovo' && a.stato !== 'scartato';
+  const preferita = piaceAMe(a);
   const pred = S.config?.mutuo?.predefinita;
   const ordineStati = ['nuovo', ...COLONNE_PIPELINE];
   const iStato = ordineStati.indexOf(a.stato);
   return `
+    ${a.foto ? `<div class="foto-eroe"><img src="${esc(a.foto)}" alt="Foto dell'annuncio" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ''}
     <section class="blocco">
       <div class="intestazione">
         ${anello(a.punteggio, true)}
@@ -547,6 +606,7 @@ function vistaDettaglio(a) {
         </div>
       </div>
       <div class="verdetto ${clsV}">${esc(testoV)}</div>
+      ${chipVoti(a) ? `<div class="icone">${chipVoti(a)}</div>` : ''}
     </section>
 
     <div class="azione-fissa">
@@ -711,6 +771,14 @@ function legaDettaglio(a) {
     };
   });
   $('#d-cuore').onclick = (e) => {
+    if (mioNome()) {
+      if (mioVoto(a) === 'si') return vota(a.id, null, 'Voto tolto.');
+      const [x, y] = centro(e.currentTarget);
+      festa(x, y, 'cuori');
+      vibra(18);
+      const altri = siDi(a).filter((k) => k !== mioNome());
+      return vota(a.id, 'si', altri.length ? '💞 Piace a entrambi!' : MESSAGGI_TAPPA.interessante);
+    }
     if (a.stato === 'nuovo' || a.stato === 'scartato') {
       const [x, y] = centro(e.currentTarget);
       festa(x, y, 'cuori');
@@ -794,6 +862,12 @@ function vistaImpostazioni() {
       </div>
     </section>
     <section class="blocco">
+      <h3>🗳️ Chi sei</h3>
+      <p class="tenue">Ognuno scrive il suo nome sul proprio telefono: così ❤️ e ✕ diventano voti personali e vedete a chi piace cosa. Su Telegram il nome lo prende dal profilo: usate lo stesso.</p>
+      <div class="campo"><label for="i-nome">Il tuo nome</label><input id="i-nome" type="text" maxlength="40" autocomplete="given-name" placeholder="Es. Gianluca" value="${esc(mioNome())}"></div>
+      <button class="bottone secondario" id="i-salva-nome">Salva il nome</button>
+    </section>
+    <section class="blocco">
       <h3>ℹ️ Informazioni</h3>
       <p class="tenue">I dati restano sul vostro Google Sheet. Qui sono salvati solo indirizzo, token e quali annunci avete già aperto, nel browser di questo telefono.</p>
       ${S.config ? `<p class="tenue">Notifica su Telegram da ${S.config.sogliaNotifica} punti. Budget vendita ${euro(S.config.maxVendita)}, affitto ${euro(S.config.maxAffitto)}.</p>` : ''}
@@ -803,6 +877,11 @@ function vistaImpostazioni() {
 
 function legaImpostazioni() {
   $('#i-mostra').onclick = () => { const t = $('#i-token'); t.type = t.type === 'password' ? 'text' : 'password'; };
+  $('#i-salva-nome').onclick = () => {
+    const n = $('#i-nome').value.trim().slice(0, 40);
+    Pref.scrivi('nome', n);
+    avviso(n ? '👋 Ciao ' + n + ': i tuoi ❤️ ora sono voti personali.' : 'Nome tolto: ❤️ torna a valere per tutti.', 'ok');
+  };
   $('#i-visti').onclick = () => { S.annunci.forEach((a) => S.visti.add(a.id)); Pref.scrivi('visti', [...S.visti].slice(-800)); aggiornaBadge(); avviso('Fatto: nessuna casa segnata come nuova.', 'ok'); };
   $('#i-salva').onclick = async () => {
     const url = $('#i-url').value.trim();
@@ -847,7 +926,7 @@ function datiDemo() {
     annunci: [
       crea('d1', 'idealista', 'Romanina', 'vendita', 198000, 85, 3, 3, 'nuovo', [18, 7.5, 10, 15, 10, 4, 15, 5, 8]),
       crea('d2', 'immobiliare', 'Tor Vergata', 'vendita', 169000, 78, 3, 20, 'nuovo', [14, 10, 2, 0, 6, 0, 12, 0, 5]),
-      crea('d3', 'casa', 'Marino', 'affitto', 700, 98, 3, 30, 'interessante', [10, 10, 10, 15, 0, 0, 12, 0, 5]),
+      crea('d3', 'casa', 'Marino', 'affitto', 700, 98, 3, 30, 'interessante', [10, 10, 10, 15, 0, 0, 12, 0, 5], { voti: { Tu: 'si', Partner: 'si' } }),
       crea('d4', 'subito', 'Borghesiana', 'vendita', 152000, 90, 4, 50, 'visitaFissata', [16, 10, 10, 0, 6, 4, 6, 5, 5], { compromessi: ['pianoTerra'] }),
       crea('d5', 'idealista', 'Ciampino', 'affitto', 900, 80, 3, 70, 'nuovo', [10, 2.5, 2, 0, 0, 0, 15, 0, 5]),
       crea('d6', 'immobiliare', 'Torre Angela', 'vendita', 210000, 95, 4, 100, 'contattato', [8, 5, 10, 0, 0, 0, 6, 0, 5], { compromessi: ['mansardato'] }),

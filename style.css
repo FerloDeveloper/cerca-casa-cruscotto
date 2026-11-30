@@ -235,6 +235,27 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px 28px; }
   .chip.ce { background: #18321f; color: #9fe0b3; }
 }
 
+/* Foto di copertina (dall'email del portale) */
+.copertina {
+  grid-column: 1 / -1; margin: -14px -14px 2px; height: 168px; position: relative; overflow: hidden;
+  border-radius: var(--raggio) var(--raggio) 0 0; background: var(--sfondo-2);
+}
+.copertina img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .6s var(--morbida); }
+.scheda:hover .copertina img { transform: scale(1.04); }
+.copertina::after { content: ""; position: absolute; inset: auto 0 0 0; height: 50%; background: linear-gradient(transparent, rgba(0, 0, 0, .35)); }
+.entrambi {
+  position: absolute; left: 10px; bottom: 10px; z-index: 1; font-size: 12.5px; font-weight: 800;
+  background: #fff; color: #e3264a; padding: 4px 10px; border-radius: 99px; box-shadow: 0 4px 12px rgba(0, 0, 0, .2);
+  animation: pop .5s var(--molla);
+}
+.scheda.con-foto .nuova { top: 10px; z-index: 2; }
+.foto-eroe { margin: 0 0 12px; border-radius: var(--raggio); overflow: hidden; height: 230px; box-shadow: var(--ombra-forte); animation: entra .45s var(--morbida) both; }
+.foto-eroe img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vetrina .mini-foto { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; flex: none; position: relative; }
+.chip.voto-si { background: #ffe1e6; color: #b3123a; }
+.chip.voto-no { background: var(--sfondo-2); color: var(--tenue); }
+@media (prefers-color-scheme: dark) { .chip.voto-si { background: #3d1a22; color: #ff9db2; } }
+
 /* Portali */
 .portale { font-size: 10.5px; font-weight: 900; letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; color: #fff; text-transform: uppercase; }
 .p-immobiliare { background: #e2001a; }
