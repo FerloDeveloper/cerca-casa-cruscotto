@@ -269,6 +269,10 @@ html.scuro .chip.ce { background: #18321f; color: #9fe0b3; }
 html.scuro .chip.voto-si { background: #3d1a22; color: #ff9db2; }
 
 
+/* Invito a completare i dati con la descrizione del portale */
+.completa { margin-top: 12px; padding: 12px; border-radius: var(--raggio-s); background: color-mix(in srgb, var(--oro) 14%, var(--carta)); border: 1px dashed color-mix(in srgb, var(--oro) 60%, transparent); }
+.completa p { margin: 0 0 10px; font-size: 14px; }
+
 /* Aspetto: campioni di colore */
 .tavolozza { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
 .campione {

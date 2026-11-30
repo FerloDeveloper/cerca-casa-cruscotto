@@ -40,6 +40,7 @@ const COLONNE_PIPELINE = ['interessante', 'contattato', 'visitaFissata', 'visita
 const NOMI_COMPROMESSI = {
   mansardato: 'mansardato (soffitti inclinati)', pianoTerra: 'piano terra o seminterrato',
   daRistrutturare: 'da ristrutturare', riscaldamentoCentralizzato: 'riscaldamento centralizzato',
+  senzaAscensore: 'senza ascensore', ultimoSenzaAscensore: 'ultimo piano senza ascensore',
 };
 const NOMI_CAMPI = {
   zona: 'Zona', contratto: 'Contratto', prezzo: 'Prezzo', mq: 'm²', locali: 'Locali', bagni: 'Bagni',
@@ -668,6 +669,12 @@ function vistaDettaglio(a) {
       </div>
       <div class="verdetto ${clsV}">${esc(testoV)}</div>
       ${chipVoti(a) ? `<div class="icone">${chipVoti(a)}</div>` : ''}
+      ${a.daVerificare?.length && !a.descrizione ? `
+      <div class="completa">
+        <p><strong>🔎 L'email non diceva: ${esc(a.daVerificare.map((k) => (NOMI_CAMPI[k] || k).toLowerCase()).join(', '))}.</strong><br>
+        <span class="tenue">Apri l'annuncio, tieni premuto sulla descrizione → Copia, poi torna qui.</span></p>
+        <button type="button" class="bottone" data-incolla>📋 Incolla e analizza</button>
+      </div>` : ''}
     </section>
 
     <div class="azione-fissa">
@@ -747,11 +754,12 @@ function vistaDettaglio(a) {
       <ul class="storico">${a.storicoPrezzi.map((s) => `<li><span>${esc(data(s.data))}${s.manuale ? ' (a mano)' : ''}</span><strong>${euro(s.prezzo)}</strong></li>`).join('')}</ul>
     </section>` : ''}
 
-    <details class="blocco ripiega">
-      <summary><h3>📝 Incolla la descrizione completa</h3></summary>
-      <p class="tenue">Copia il testo dall'annuncio sul portale: il sistema rilegge balcone, piano, classe energetica… e ricalcola il punteggio.</p>
-      <div class="campo"><textarea id="d-descrizione" placeholder="Incolla qui la descrizione…">${esc(a.descrizione || '')}</textarea></div>
-      <button class="bottone" id="d-rianalizza">Rianalizza</button>
+    <details class="blocco ripiega" id="d-blocco-descrizione"${a.daVerificare?.length && !a.descrizione ? ' open' : ''}>
+      <summary><h3>📝 Descrizione completa${a.descrizione ? ' ✓' : ''}</h3></summary>
+      <p class="tenue">Copia il testo dall'annuncio sul portale: il sistema rilegge piano, ascensore, balcone, stato, classe energetica… e ricalcola filtri e punteggio.</p>
+      <button type="button" class="bottone" data-incolla style="margin-bottom:10px">📋 Incolla e analizza</button>
+      <div class="campo"><textarea id="d-descrizione" placeholder="…oppure incolla qui a mano e premi Rianalizza">${esc(a.descrizione || '')}</textarea></div>
+      <button class="bottone secondario" id="d-rianalizza">Rianalizza</button>
     </details>
 
     <details class="blocco ripiega">
@@ -820,6 +828,23 @@ function leggiManuali() {
   return out;
 }
 
+/** Manda la descrizione allo script e riassume cosa è cambiato (punteggio, filtri, avvisi). */
+async function analizzaDescrizione(a, testo) {
+  const prima = { punteggio: a.punteggio, esito: a.esito, dv: (a.daVerificare || []).slice(), comp: (a.compromessi || []).slice() };
+  const nuovo = await salva(a.id, { descrizione: testo }, null, { silenzioso: true });
+  if (!nuovo) return;
+  const parti = [];
+  const dp = nuovo.punteggio - prima.punteggio;
+  parti.push(`${nuovo.punteggio} punti${dp ? ` (${dp > 0 ? '+' : ''}${dp})` : ''}`);
+  if (nuovo.esito === 'scartato' && prima.esito !== 'scartato') parti.push('❌ scartata: ' + (nuovo.motiviScarto || []).join(', '));
+  const risolti = prima.dv.filter((k) => !(nuovo.daVerificare || []).includes(k));
+  if (risolti.length) parti.push('✓ ' + risolti.map((k) => (NOMI_CAMPI[k] || k).toLowerCase()).join(', '));
+  const nuoviComp = (nuovo.compromessi || []).filter((k) => !prima.comp.includes(k));
+  if (nuoviComp.length) parti.push('🔻 ' + nuoviComp.map((k) => NOMI_COMPROMESSI[k] || k).join(', '));
+  avviso('✨ ' + parti.join(' · '), nuovo.esito === 'scartato' ? 'errore' : 'ok');
+  render();
+}
+
 const MESSAGGI_TAPPA = {
   interessante: '❤️ Nelle preferite.', contattato: '📞 Contattata: ottimo, avanti così.',
   visitaFissata: '📅 Visita fissata! Preparate le domande nelle note.', visitato: '🏠 Visitata: com\'era? Scrivilo nelle note.',
@@ -840,7 +865,22 @@ function legaDettaglio(a) {
   };
   const togli = $('#d-togli-visita');
   if (togli) togli.onclick = () => salva(a.id, { visita: null }, 'Visita tolta.');
-  $('#d-rianalizza').onclick = () => salva(a.id, { descrizione: $('#d-descrizione').value }, '✨ Descrizione analizzata, punteggio ricalcolato.');
+  $('#d-rianalizza').onclick = () => analizzaDescrizione(a, $('#d-descrizione').value);
+  $$('[data-incolla]').forEach((b) => {
+    b.onclick = async () => {
+      let testo = '';
+      try { testo = await navigator.clipboard.readText(); } catch (e) { /* permesso negato o non supportato */ }
+      if (!testo || testo.trim().length < 40) {
+        const blocco = $('#d-blocco-descrizione');
+        blocco.open = true;
+        $('#d-descrizione').focus();
+        avviso(testo ? 'Negli appunti c\'è troppo poco testo: copia tutta la descrizione.' : 'Non riesco a leggere gli appunti: incolla qui a mano (tieni premuto → Incolla).', 'errore');
+        return;
+      }
+      $('#d-descrizione').value = testo;
+      analizzaDescrizione(a, testo);
+    };
+  });
   $('#d-salva-manuali').onclick = () => salva(a.id, { manuali: leggiManuali() }, '✏️ Correzioni salvate, punteggio ricalcolato.');
   const auto = $('#m-esterno-auto');
   $$('input[name="m-esterno"]').forEach((c) => { c.onchange = () => { if (c.checked) auto.checked = false; }; });
