@@ -1,5 +1,5 @@
 /* Service worker: guscio dell'app in cache e ultima risposta dell'API per l'uso offline. */
-const VERSIONE = 'cerca-casa-v2'; // cambiarla a ogni modifica di app.js o style.css
+const VERSIONE = 'cerca-casa-v5'; // cambiarla a ogni modifica di app.js o style.css
 const DATI = 'cerca-casa-dati';
 const GUSCIO = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 const CHIAVE_LISTA = 'ultima-lista';

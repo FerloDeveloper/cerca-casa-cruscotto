@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1f4e46">
+  <meta name="theme-color" content="#0f3d38">
   <meta name="description" content="Cruscotto personale della ricerca casa a Roma sud-est.">
   <title>Cerca Casa</title>
   <link rel="manifest" href="manifest.json">
@@ -13,21 +13,41 @@
 </head>
 <body>
   <header class="barra">
-    <button class="icona" id="indietro" hidden aria-label="Indietro">←</button>
-    <h1 id="titolo">Cerca Casa</h1>
+    <button class="icona" id="indietro" hidden aria-label="Indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    </button>
+    <div class="marchio" id="marchio">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
+      </span>
+      <h1 id="titolo">Cerca Casa</h1>
+    </div>
     <span id="stato-rete" class="stato-rete" hidden>offline</span>
-    <button class="icona" id="aggiorna" aria-label="Aggiorna">⟳</button>
+    <span id="demo" class="stato-rete demo" hidden>DEMO</span>
+    <button class="icona" id="aggiorna" aria-label="Aggiorna">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
+    </button>
   </header>
 
   <main id="vista" aria-live="polite"></main>
 
   <nav class="schede" aria-label="Sezioni">
-    <a href="#/lista" data-vista="lista"><span>🏠</span>Annunci</a>
-    <a href="#/pipeline" data-vista="pipeline"><span>📋</span>Pipeline</a>
-    <a href="#/impostazioni" data-vista="impostazioni"><span>⚙️</span>Impostazioni</a>
+    <a href="#/lista" data-vista="lista">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg><b class="pallino" id="badge-nuove" hidden></b></span>
+      Annunci
+    </a>
+    <a href="#/pipeline" data-vista="pipeline">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v5h-4z" /></svg><b class="pallino" id="badge-pipeline" hidden></b></span>
+      Percorso
+    </a>
+    <a href="#/impostazioni" data-vista="impostazioni">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4z" /></svg></span>
+      Impostazioni
+    </a>
   </nav>
 
   <div id="avviso" class="avviso" role="status" hidden></div>
+  <div id="festa" class="festa" aria-hidden="true"></div>
 
   <script src="app.js"></script>
 </body>
