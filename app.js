@@ -43,7 +43,6 @@ const NOMI_COMPROMESSI = {
   senzaAscensore: 'senza ascensore', ultimoSenzaAscensore: 'ultimo piano senza ascensore',
   cucinaAssente: 'senza cucina (da comprare)', bagnoIncompleto: 'bagno da completare (sanitari)',
   nonArredato: 'non arredato: chiedere se c\'è la cucina', occupato: 'occupato da inquilini',
-  transitorio: 'contratto transitorio',
 };
 const NOMI_ARREDO = { si: 'Arredato', parziale: 'Parzialmente arredato', soloCucina: 'Solo cucina arredata', no: 'Non arredato', aScelta: 'Arredato o vuoto, a scelta' };
 const NOMI_CUCINA = { arredata: 'Arredata (mobili ed elettrodomestici)', assente: 'Da comprare' };
