@@ -403,7 +403,31 @@ function filtrati() {
     .filter((a) => !f.soloVerifica || (a.daVerificare && a.daVerificare.length))
     .filter((a) => !f.preferite || (a.stato !== 'nuovo' && a.stato !== 'scartato'))
     .filter((a) => !f.entrambi || siDi(a).length >= 2)
+    .filter((a) => S.rapido !== 'top' || (viva(a) && fascia(a.punteggio) === 'top'))
+    .filter((a) => S.rapido !== 'nuove' || (S.nuoveFisse ? S.nuoveFisse.has(a.id) : viva(a) && nuova(a)))
     .sort(ordini[f.ordine] || ordini.punteggio);
+}
+
+/**
+ * Filtro rapido dai contatori del riepilogo («da vedere», «nuove»): mostra solo quelle case.
+ * Non si salva: è una scorciatoia del momento. Le case nuove restano nell'elenco finché è
+ * attivo anche se le apri (si tiene da parte quali erano al momento del tocco).
+ */
+const NOMI_RAPIDO = { top: 'da vedere', nuove: 'nuove' };
+function usaRapido(tipo) {
+  if (tipo === 'percorso') { location.hash = '#/pipeline'; return; }
+  if (tipo === 'tutte') {
+    S.rapido = null;
+    S.filtri = Object.assign({}, FILTRI_BASE, { ordine: S.filtri.ordine });
+    Pref.scrivi('filtri', S.filtri);
+  } else {
+    S.rapido = S.rapido === tipo ? null : tipo;
+    if (S.rapido === 'nuove') S.nuoveFisse = new Set(S.annunci.filter((a) => viva(a) && nuova(a)).map((a) => a.id));
+  }
+  vibra(10);
+  render();
+  const dove = $('#lista-case');
+  if (dove && S.rapido) dove.scrollIntoView({ behavior: calmo() ? 'auto' : 'smooth', block: 'start' });
 }
 
 function vistaEroe() {
@@ -423,10 +447,10 @@ function vistaEroe() {
       <p class="saluto">${saluto} 👋 ${S.aggiornato ? '· aggiornato ' + esc(fa(S.aggiornato)) : ''}</p>
       <h2>${frase}</h2>
       <div class="contatori">
-        <div class="contatore oro"><b data-conta="${top}">0</b><span>da vedere</span></div>
-        <div class="contatore"><b data-conta="${novita}">0</b><span>nuove</span></div>
-        <div class="contatore"><b data-conta="${vive.length}">0</b><span>in gara</span></div>
-        <div class="contatore"><b data-conta="${percorso}">0</b><span>nel percorso</span></div>
+        <button type="button" class="contatore oro${S.rapido === 'top' ? ' attivo' : ''}" data-rapido="top" aria-label="Mostra le ${top} case da vedere"><b data-conta="${top}">0</b><span>da vedere</span></button>
+        <button type="button" class="contatore${S.rapido === 'nuove' ? ' attivo' : ''}" data-rapido="nuove" aria-label="Mostra le ${novita} case nuove"><b data-conta="${novita}">0</b><span>nuove</span></button>
+        <button type="button" class="contatore" data-rapido="tutte" aria-label="Mostra tutte le case in gara"><b data-conta="${vive.length}">0</b><span>in gara</span></button>
+        <button type="button" class="contatore" data-rapido="percorso" aria-label="Apri il percorso"><b data-conta="${percorso}">0</b><span>nel percorso</span></button>
       </div>
       <div class="scadenza"><span>⏳ ${giorni} giorni a settembre 2027</span><span class="barra-tempo"><i style="width:${fatto.toFixed(1)}%"></i></span></div>
     </section>`;
@@ -479,8 +503,8 @@ function vistaLista() {
         ${pil('data-interruttore', 'tutti', '🗂️ Anche scartate', f.tutti)}
       </div>
     </div>
-    <div class="riga-conteggio">
-      <span><strong>${lista.length}</strong> ${lista.length === 1 ? 'casa' : 'case'}</span>
+    <div class="riga-conteggio" id="lista-case">
+      <span>${S.rapido ? `<button type="button" class="pillola attiva" data-rapido="${S.rapido}">Mostro: ${lista.length} ${esc(NOMI_RAPIDO[S.rapido])} ✕</button>` : `<strong>${lista.length}</strong> ${lista.length === 1 ? 'casa' : 'case'}`}</span>
       <label>Ordina: <select id="f-ordine" aria-label="Ordina per">
         <option value="punteggio"${f.ordine === 'punteggio' ? ' selected' : ''}>migliori</option>
         <option value="recenti"${f.ordine === 'recenti' ? ' selected' : ''}>più recenti</option>
@@ -556,6 +580,7 @@ function schedaAnnuncio(a, i) {
 
 function legaLista() {
   legaInstalla();
+  $$('[data-rapido]').forEach((b) => { b.onclick = () => usaRapido(b.dataset.rapido); });
   const salvaFiltri = () => { Pref.scrivi('filtri', S.filtri); render(); };
   $$('[data-contratto]').forEach((b) => { b.onclick = () => { S.filtri.contratto = b.dataset.contratto; S.filtri.zona = ''; vibra(8); salvaFiltri(); }; });
   $$('[data-zona]').forEach((b) => { b.onclick = () => { S.filtri.zona = b.dataset.zona; vibra(8); salvaFiltri(); }; });
@@ -703,6 +728,7 @@ function vistaDettaglio(a) {
         ${voce('Trovata', esc(data(a.primaVista)) + ' · ' + esc(fa(a.primaVista)))}
       </dl>
       ${a.compromessi?.length ? `<p><span class="chip compromesso">🔻 Compromesso: ${esc(a.compromessi.map((k) => NOMI_COMPROMESSI[k] || k).join(', '))}</span></p>` : ''}
+      ${a.conflitti?.length ? `<p><span class="chip verifica">⚖️ Da chiarire: ${esc(a.conflitti.map((c) => c.nota).join('; '))}</span></p>` : ''}
       ${a.daVerificare?.length ? `<p><span class="chip verifica">⚠️ Da verificare: ${esc(a.daVerificare.map((k) => NOMI_CAMPI[k] || k).join(', '))}</span></p>` : ''}
     </section>
 
@@ -726,6 +752,10 @@ function vistaDettaglio(a) {
           ${d[k].nota ? `<span class="nota">${esc(d[k].nota)}</span>` : ''}
         </div>`;
   }).join('')}
+      <div class="controlli">
+        <span class="tenue">Controlli che non danno punti (se non passano, la casa è scartata):</span>
+        ${rigaControlloPiano(a)}
+      </div>
     </section>
 
     <section class="blocco">
@@ -826,6 +856,28 @@ function leggiManuali() {
   out.parcheggio = p === '' ? null : p === 'nessuno' ? '' : p;
   out.condizioni = sel('m-condizioni') || null;
   return out;
+}
+
+/**
+ * Piano e ascensore: un filtro, non un criterio di punteggio (decisione dell'utente 30-11-2026).
+ * ✓ va bene · ⚠️ da verificare · ✗ escluso. Usa solo i dati già calcolati dallo script.
+ */
+function rigaControlloPiano(a) {
+  const piano = a.piano == null ? null : a.piano === 0 ? 'piano terra' : a.piano + '° piano';
+  const ultimo = a.ultimoPiano ? (piano ? ' (ultimo)' : 'ultimo piano') : '';
+  const asc = a.ascensore === true ? 'con ascensore' : a.ascensore === false ? 'senza ascensore' : 'ascensore non indicato';
+  const dove = [piano, ultimo].filter(Boolean).join('') || 'piano non indicato';
+  let stato, nota;
+  if ((a.motiviScarto || []).includes('ascensore')) {
+    stato = 'no'; nota = `${dove}, ${asc}: oltre il 1° piano serve l'ascensore.`;
+  } else if ((a.daVerificare || []).some((k) => k === 'piano' || k === 'ascensore')) {
+    stato = 'forse'; nota = `${dove}, ${asc}. Da controllare nell'annuncio.`;
+  } else {
+    stato = 'si'; nota = `${dove}${a.ascensore != null ? ', ' + asc : ''}.`;
+  }
+  const icona = { si: '✓', forse: '⚠️', no: '✗' }[stato];
+  const esito = { si: 'ok', forse: 'da verificare', no: 'escluso' }[stato];
+  return `<div class="controllo ${stato}"><span class="em">🛗</span><span>Piano e ascensore</span><strong>${icona} ${esito}</strong><span class="nota">${esc(nota)}</span></div>`;
 }
 
 /** Manda la descrizione allo script e riassume cosa è cambiato (punteggio, filtri, avvisi). */

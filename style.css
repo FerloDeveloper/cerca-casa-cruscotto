@@ -146,7 +146,12 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px 28px; }
 .contatore {
   background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .14);
   border-radius: 14px; padding: 9px 6px 8px; text-align: center;
+  color: inherit; font: inherit; cursor: pointer; transition: transform .15s var(--morbida), background .2s, border-color .2s;
 }
+.contatore:active { transform: scale(.94); }
+.contatore:hover { background: rgba(255, 255, 255, .16); }
+.contatore.attivo { background: rgba(255, 255, 255, .26); border-color: rgba(255, 255, 255, .6); box-shadow: 0 0 0 2px rgba(246, 207, 90, .45); }
+.riga-conteggio .pillola { padding: 5px 11px; }
 .contatore b { display: block; font-size: 22px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .contatore span { font-size: 11px; opacity: .85; }
 .contatore.oro b { color: var(--oro-2); }
@@ -268,6 +273,17 @@ html.scuro .chip.ce { background: #18321f; color: #9fe0b3; }
 .chip.voto-no { background: var(--sfondo-2); color: var(--tenue); }
 html.scuro .chip.voto-si { background: #3d1a22; color: #ff9db2; }
 
+
+/* Controlli senza punti (piano e ascensore) nel riquadro del punteggio */
+.controlli { margin-top: 6px; padding-top: 12px; border-top: 1px dashed var(--linea); display: flex; flex-direction: column; gap: 8px; }
+.controlli > .tenue { font-size: 12.5px; }
+.controllo { display: grid; grid-template-columns: 26px 1fr auto; gap: 2px 10px; align-items: center; }
+.controllo .em { font-size: 18px; text-align: center; }
+.controllo .nota { grid-column: 2 / -1; font-size: 12.5px; color: var(--tenue); }
+.controllo.si strong { color: var(--ok); }
+.controllo.forse strong { color: #b97a00; }
+.controllo.no strong { color: var(--rosso); }
+html.scuro .controllo.forse strong { color: #f4cf86; }
 
 /* Invito a completare i dati con la descrizione del portale */
 .completa { margin-top: 12px; padding: 12px; border-radius: var(--raggio-s); background: color-mix(in srgb, var(--oro) 14%, var(--carta)); border: 1px dashed color-mix(in srgb, var(--oro) 60%, transparent); }
@@ -444,6 +460,10 @@ html.scuro .bottone { background: linear-gradient(135deg, var(--p2-scuro), color
 .bottone.secondario { background: var(--sfondo-2); color: var(--testo); box-shadow: none; }
 .bottone.caldo { background: linear-gradient(135deg, #ff5f7e, #e3264a); color: #fff; box-shadow: 0 4px 14px rgba(227, 38, 74, .3); }
 .bottone.caldo.on { background: #ffe1e6; color: #e3264a; box-shadow: none; }
+/* Nel tema scuro la regola generale dei pulsanti è più specifica: secondario e caldo vanno ripetuti. */
+html.scuro .bottone.secondario { background: var(--sfondo-2); color: var(--testo); box-shadow: none; }
+html.scuro .bottone.caldo { background: linear-gradient(135deg, #ff5f7e, #e3264a); color: #fff; }
+html.scuro .bottone.caldo.on { background: #3d1a22; color: #ff9db2; }
 .bottone:disabled { opacity: .5; }
 
 /* ───────── Percorso (pipeline) ───────── */
