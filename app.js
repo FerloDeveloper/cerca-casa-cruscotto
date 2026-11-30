@@ -41,7 +41,21 @@ const NOMI_COMPROMESSI = {
   mansardato: 'mansardato (soffitti inclinati)', pianoTerra: 'piano terra o seminterrato',
   daRistrutturare: 'da ristrutturare', riscaldamentoCentralizzato: 'riscaldamento centralizzato',
   senzaAscensore: 'senza ascensore', ultimoSenzaAscensore: 'ultimo piano senza ascensore',
+  cucinaAssente: 'senza cucina (da comprare)', bagnoIncompleto: 'bagno da completare (sanitari)',
+  nonArredato: 'non arredato: chiedere se c\'è la cucina', occupato: 'occupato da inquilini',
+  transitorio: 'contratto transitorio',
 };
+const NOMI_ARREDO = { si: 'Arredato', parziale: 'Parzialmente arredato', soloCucina: 'Solo cucina arredata', no: 'Non arredato', aScelta: 'Arredato o vuoto, a scelta' };
+const NOMI_CUCINA = { arredata: 'Arredata (mobili ed elettrodomestici)', assente: 'Da comprare' };
+
+/** Spese di condominio leggibili: «90 €/mese», «incluse», «nessuna». null se l'annuncio non le dice. */
+function testoSpese(d, a) {
+  const sp = d?.speseCondominio;
+  if (!sp) return null;
+  if (sp.incluse) return 'Incluse nel prezzo';
+  if (sp.euro === 0) return 'Nessuna';
+  return euro(sp.euro) + '/mese' + (a.contratto === 'affitto' && a.prezzo ? ` · in tutto ${euro(a.prezzo + sp.euro)}/mese` : '');
+}
 const NOMI_CAMPI = {
   zona: 'Zona', contratto: 'Contratto', prezzo: 'Prezzo', mq: 'm²', locali: 'Locali', bagni: 'Bagni',
   bagnoFinestrato: 'Bagno finestrato', piano: 'Piano', ascensore: 'Ascensore', esterno: 'Spazio esterno',
@@ -537,6 +551,9 @@ function iconeCriteri(a) {
   if (a.bagni != null) c.push(`<span class="chip">🛁 ${a.bagni}</span>`);
   if (a.piano != null) c.push(`<span class="chip">🏢 ${a.piano === 0 ? 'terra' : a.piano + '°'}</span>`);
   if (a.ascensore != null) c.push(`<span class="chip${a.ascensore ? '' : ' no'}">🛗 ascensore</span>`);
+  const dot = a.dotazioni || {};
+  if (dot.arredo) c.push(`<span class="chip${dot.arredo === 'no' ? ' no' : ''}">🛋️ ${esc(NOMI_ARREDO[dot.arredo].toLowerCase())}</span>`);
+  if (dot.speseCondominio?.euro > 0) c.push(`<span class="chip">💶 +${euro(dot.speseCondominio.euro)} cond.</span>`);
   if (a.compromessi?.length) c.push(`<span class="chip compromesso">🔻 ${esc(a.compromessi.map((k) => NOMI_COMPROMESSI[k] || k).join(', '))}</span>`);
   if (a.daVerificare?.length) c.push(`<span class="chip verifica">⚠️ ${esc(a.daVerificare.map((k) => (NOMI_CAMPI[k] || k).toLowerCase()).join(', '))}</span>`);
   if (a.esito === 'scartato') c.push(`<span class="chip no">filtri: ${esc((a.motiviScarto || []).join(', '))}</span>`);
@@ -726,6 +743,8 @@ function vistaDettaglio(a) {
       ${a.daVerificare?.length ? `<p><span class="chip verifica">⚠️ Da verificare: ${esc(a.daVerificare.map((k) => NOMI_CAMPI[k] || k).join(', '))}</span></p>` : ''}
     </section>
 
+    ${bloccoDotazioni(a)}
+
     ${a.rate?.length ? `
     <section class="blocco">
       <h3>💳 Rata stimata</h3>
@@ -850,6 +869,33 @@ function leggiManuali() {
   out.parcheggio = p === '' ? null : p === 'nessuno' ? '' : p;
   out.condizioni = sel('m-condizioni') || null;
   return out;
+}
+
+/**
+ * «Dentro casa»: arredo, cucina, bagno, clima, condominio, disponibilità, condizioni.
+ * Solo ciò che l'annuncio dice; se non dice niente, una riga che lo ammette (30-11-2026).
+ */
+function bloccoDotazioni(a) {
+  const d = a.dotazioni || {};
+  const righe = [];
+  if (d.arredo) righe.push(voce('Arredo', esc(NOMI_ARREDO[d.arredo])));
+  if (d.cucina) righe.push(voce('Cucina', esc(NOMI_CUCINA[d.cucina])));
+  else if (d.arredo === 'no' || d.arredo === 'parziale') righe.push(voce('Cucina', 'non detto: chiedere'));
+  if (d.bagnoIncompleto) righe.push(voce('Bagno', 'Da completare (sanitari)'));
+  if (d.climatizzato) righe.push(voce('Climatizzazione', 'Sì'));
+  const sp = testoSpese(d, a);
+  if (sp) righe.push(voce('Condominio', esc(sp)));
+  if (d.disponibilita) {
+    righe.push(voce('Disponibilità', d.disponibilita === 'libero' ? 'Libero subito'
+      : d.disponibilita === 'occupato' ? 'Occupato da inquilini' : esc('Disponibile ' + d.disponibilita)));
+  }
+  const cond = d.condizioni || [];
+  return `
+    <section class="blocco">
+      <h3>🛋️ Dentro casa</h3>
+      ${righe.length ? `<dl class="griglia">${righe.join('')}</dl>` : '<p class="tenue">L\'annuncio non dice niente su arredo, cucina e spese.</p>'}
+      ${cond.length ? `<p><span class="chip">📋 ${esc(cond.join(' · '))}</span></p>` : ''}
+    </section>`;
 }
 
 /**
@@ -1144,7 +1190,7 @@ function datiDemo() {
     annunci: [
       crea('d1', 'idealista', 'Romanina', 'vendita', 198000, 85, 3, 3, 'nuovo', [18, 7.5, 10, 15, 10, 4, 15, 5, 8]),
       crea('d2', 'immobiliare', 'Tor Vergata', 'vendita', 169000, 78, 3, 20, 'nuovo', [14, 10, 2, 0, 6, 0, 12, 0, 5]),
-      crea('d3', 'casa', 'Marino', 'affitto', 700, 98, 3, 30, 'interessante', [10, 10, 10, 15, 0, 0, 12, 0, 5], { voti: { Tu: 'si', Partner: 'si' } }),
+      crea('d3', 'casa', 'Marino', 'affitto', 700, 98, 3, 30, 'interessante', [10, 10, 10, 15, 0, 0, 12, 0, 5], { voti: { Tu: 'si', Partner: 'si' }, compromessi: ['nonArredato'], dotazioni: { arredo: 'no', cucina: null, climatizzato: true, speseCondominio: { euro: 90, incluse: false }, condizioni: ['due redditi', 'referenze'] } }),
       crea('d4', 'subito', 'Borghesiana', 'vendita', 152000, 90, 4, 50, 'visitaFissata', [16, 10, 10, 0, 6, 4, 6, 5, 5], { compromessi: ['pianoTerra'], visita: { data: new Date(ora0 + 30 * 3600e3).toISOString() }, incaricato: 'Tu' }),
       crea('d7', 'casa', 'Giardinetti', 'affitto', 950, 70, 3, 40, 'scartato', [10, 3, 2, 0, 0, 0, 0, 0, 5], { voti: { Tu: 'no', Partner: 'no' }, motiviNo: { Tu: ['prezzo', 'zona'], Partner: ['luce'] } }),
       crea('d5', 'idealista', 'Ciampino', 'affitto', 900, 80, 3, 70, 'nuovo', [10, 2.5, 2, 0, 0, 0, 15, 0, 5]),
