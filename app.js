@@ -105,6 +105,11 @@ function fascia(p) {
 const nuova = (a) => !S.visti.has(a.id) && a.stato === 'nuovo' && (Date.now() - new Date(a.primaVista).getTime()) < 72 * 3600e3;
 const viva = (a) => a.esito !== 'scartato' && a.stato !== 'scartato';
 const nelPercorso = (a) => COLONNE_PIPELINE.includes(a.stato);
+/**
+ * «Da vedere»: case buone su cui non avete ancora deciso. Non contano quelle già votate da te,
+ * già nel percorso o scartate (30-11-2026: prima contava anche le case già gestite).
+ */
+const daVedere = (a) => viva(a) && fascia(a.punteggio) === 'top' && a.stato === 'nuovo' && mioVoto(a) == null;
 
 function segnaVisto(id) {
   if (S.visti.has(id)) return;
@@ -244,7 +249,9 @@ async function carica() {
   }
 }
 
-function sostituisci(annuncio) {
+/** Mette la versione salvata al posto della vecchia. Se la casa era una copia unita a un'altra, la copia sparisce. */
+function sostituisci(annuncio, idChiesto) {
+  if (idChiesto && idChiesto !== annuncio.id) S.annunci = S.annunci.filter((a) => a.id !== idChiesto);
   const i = S.annunci.findIndex((a) => a.id === annuncio.id);
   if (i >= 0) S.annunci[i] = annuncio; else S.annunci.push(annuncio);
 }
@@ -252,7 +259,7 @@ function sostituisci(annuncio) {
 async function salva(id, campi, messaggio, opz = {}) {
   try {
     const a = await Api.aggiorna(id, campi);
-    sostituisci(a);
+    sostituisci(a, id);
     if (messaggio) avviso(messaggio, 'ok', opz.azione);
     if (!opz.silenzioso) render();
     return a;
@@ -416,7 +423,7 @@ function filtrati() {
     .filter((a) => !f.soloVerifica || (a.daVerificare && a.daVerificare.length))
     .filter((a) => !f.preferite || (a.stato !== 'nuovo' && a.stato !== 'scartato'))
     .filter((a) => !f.entrambi || siDi(a).length >= 2)
-    .filter((a) => S.rapido !== 'top' || (viva(a) && fascia(a.punteggio) === 'top'))
+    .filter((a) => S.rapido !== 'top' || daVedere(a))
     .filter((a) => S.rapido !== 'nuove' || (S.nuoveFisse ? S.nuoveFisse.has(a.id) : viva(a) && nuova(a)))
     .sort(ordini[f.ordine] || ordini.punteggio);
 }
@@ -445,7 +452,7 @@ function usaRapido(tipo) {
 
 function vistaEroe() {
   const vive = S.annunci.filter(viva);
-  const top = vive.filter((a) => fascia(a.punteggio) === 'top').length;
+  const top = S.annunci.filter(daVedere).length;
   const novita = vive.filter(nuova).length;
   const percorso = S.annunci.filter(nelPercorso).length;
   const giorni = Math.max(0, Math.ceil((SCADENZA - Date.now()) / 864e5));
