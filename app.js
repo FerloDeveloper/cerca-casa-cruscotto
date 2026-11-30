@@ -64,6 +64,7 @@ const NOMI_CRITERI = {
   prezzoMq: ['💶', 'Prezzo al m² sulla zona'], budget: ['🎯', 'Margine sul budget'], bagni: ['🛁', 'Bagni'],
   parcheggio: ['🚗', 'Parcheggio'], esterno: ['🌿', 'Spazio esterno'], verde: ['🌳', 'Verde e tranquillità'],
   eur: ['🧭', 'Collegamento con l\'EUR'], condizioni: ['🛠️', 'Stato dell\'immobile'], energetica: ['⚡', 'Classe energetica'],
+  zona: ['📍', 'Zona preferita'],
 };
 const NOMI_PARCHEGGIO = { box: 'Box', postoAuto: 'Posto auto', condominiale: 'Condominiale' };
 const NOMI_CONDIZIONI = { ristrutturato: 'Ristrutturato', nuovo: 'Nuovo', daRistrutturare: 'Da ristrutturare' };
