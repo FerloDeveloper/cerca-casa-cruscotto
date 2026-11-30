@@ -694,12 +694,6 @@ function vistaDettaglio(a) {
       </div>
       <div class="verdetto ${clsV}">${esc(testoV)}</div>
       ${chipVoti(a) ? `<div class="icone">${chipVoti(a)}</div>` : ''}
-      ${a.daVerificare?.length && !a.descrizione ? `
-      <div class="completa">
-        <p><strong>🔎 L'email non diceva: ${esc(a.daVerificare.map((k) => (NOMI_CAMPI[k] || k).toLowerCase()).join(', '))}.</strong><br>
-        <span class="tenue">Apri l'annuncio, tieni premuto sulla descrizione → Copia, poi torna qui.</span></p>
-        <button type="button" class="bottone" data-incolla>📋 Incolla e analizza</button>
-      </div>` : ''}
     </section>
 
     <div class="azione-fissa">
@@ -784,8 +778,8 @@ function vistaDettaglio(a) {
       <ul class="storico">${a.storicoPrezzi.map((s) => `<li><span>${esc(data(s.data))}${s.manuale ? ' (a mano)' : ''}</span><strong>${euro(s.prezzo)}</strong></li>`).join('')}</ul>
     </section>` : ''}
 
-    <details class="blocco ripiega" id="d-blocco-descrizione"${a.daVerificare?.length && !a.descrizione ? ' open' : ''}>
-      <summary><h3>📝 Descrizione completa${a.descrizione ? ' ✓' : ''}</h3></summary>
+    <details class="blocco ripiega" id="d-blocco-descrizione">
+      <summary><h3>📝 Descrizione completa (facoltativo)${a.descrizione ? ' ✓' : ''}</h3></summary>
       <p class="tenue">Copia il testo dall'annuncio sul portale: il sistema rilegge piano, ascensore, balcone, stato, classe energetica… e ricalcola filtri e punteggio.</p>
       <button type="button" class="bottone" data-incolla style="margin-bottom:10px">📋 Incolla e analizza</button>
       <div class="campo"><textarea id="d-descrizione" placeholder="…oppure incolla qui a mano e premi Rianalizza">${esc(a.descrizione || '')}</textarea></div>
