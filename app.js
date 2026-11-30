@@ -443,6 +443,12 @@ function usaRapido(tipo) {
   } else {
     S.rapido = S.rapido === tipo ? null : tipo;
     if (S.rapido === 'nuove') S.nuoveFisse = new Set(S.annunci.filter((a) => viva(a) && nuova(a)).map((a) => a.id));
+    // I contatori contano tutte le case: toccandone uno si tolgono i filtri della lista (contratto,
+    // zona…), altrimenti «2 da vedere» poteva aprire «0 da vedere» con «Affitto» attivo (30-11-2026).
+    if (S.rapido) {
+      S.filtri = Object.assign({}, FILTRI_BASE, { ordine: S.filtri.ordine });
+      Pref.scrivi('filtri', S.filtri);
+    }
   }
   vibra(10);
   render();
